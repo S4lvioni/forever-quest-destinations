@@ -1,0 +1,18 @@
+# Local release artifacts
+*.zip
+*.log
+*.bak
+*.tmp
+
+# Editor and operating-system metadata
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local development and game state
+.codex/
+.tools-*/
+WTF/
+*.lua.bak
+

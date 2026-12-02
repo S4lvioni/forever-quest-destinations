@@ -1,0 +1,27 @@
+## Interface: 16001
+## Title: Forever Quest Destinations
+## Notes: Groups accepted quests by the real location of pending objectives.
+## Notes-ptBR: Agrupa missões aceitas pelo local real dos objetivos pendentes.
+## Author: Forever Quest Destinations contributors
+## Version: 0.5.8
+## Dependencies: Questie
+## OptionalDeps: TomTom
+## SavedVariables: ForeverQuestDestinationsDB
+
+Locales\enUS.lua
+Locales\ptBR.lua
+Core.lua
+Debug.lua
+Profiler.lua
+Database.lua
+ZoneResolver.lua
+ObjectiveResolver.lua
+Grouping.lua
+QuestProvider.lua
+ObjectiveAreaService.lua
+ObjectiveAreaOverlay.lua
+MapHighlight.lua
+Navigation.lua
+Tracker.lua
+Events.lua
+
