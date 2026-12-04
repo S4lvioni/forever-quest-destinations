@@ -2,7 +2,7 @@ local _, FQD = ...
 local Tracker = {
     pools={region={}, quest={}, objective={}},
     used={region=0, quest=0, objective=0},
-    sourceGroups={}, sourceQuests={}, groups={}, quests={}, contentHeight=0,
+    sourceGroups={}, sourceQuests={}, groups={}, quests={}, contentHeight=0, layoutRows={},
 }
 FQD.Tracker = Tracker
 
@@ -110,13 +110,26 @@ local function questMatchesFilter(quest, mode)
     return quest ~= nil
 end
 
+local function destinationMatchesContinent(groupKey, quest, currentContinent)
+    if not currentContinent then return false end
+    if type(groupKey) == "number" then
+        return FQD.ZoneResolver:ContinentForArea(groupKey) == currentContinent
+    end
+    if groupKey ~= FQD.SUPPLIES_KEY then return false end
+    for _, objective in ipairs(quest and quest.objectives or {}) do
+        local vendor = objective.pending and objective.kind == "commercial" and objective.nearestVendor or nil
+        if vendor and FQD.ZoneResolver:ContinentForArea(vendor.areaID) == currentContinent then return true end
+    end
+    return false
+end
+
 local function appendViewPoint(group, point)
     if type(point) ~= "table" or type(point.areaID) ~= "number" then return end
     if type(group.key) == "number" and FQD.ZoneResolver:ParentArea(point.areaID) ~= group.key then return end
     group.points[#group.points + 1] = point
 end
 
-local function addVisibleQuest(group, quest)
+local function addVisibleQuest(group, quest, currentContinentOnly, currentContinent)
     group.quests[#group.quests + 1] = quest
     group.xpQuestCount = group.xpQuestCount + 1
     if quest.rewardXPStatus == "known" and type(quest.rewardXP) == "number" then
@@ -132,7 +145,11 @@ local function addVisibleQuest(group, quest)
     for _, objective in ipairs(quest.objectives or {}) do
         if objective.pending then
             if group.key == FQD.SUPPLIES_KEY and objective.kind == "commercial" then
-                appendViewPoint(group, objective.nearestVendor)
+                local vendor = objective.nearestVendor
+                if not currentContinentOnly
+                    or vendor and FQD.ZoneResolver:ContinentForArea(vendor.areaID) == currentContinent then
+                    appendViewPoint(group, vendor)
+                end
             end
             if type(group.key) == "number" then
                 for _, point in ipairs(objective.points or {}) do appendViewPoint(group, point) end
@@ -141,19 +158,20 @@ local function addVisibleQuest(group, quest)
     end
 end
 
-local function buildFilteredModel(groups, mode)
+local function buildFilteredModel(groups, mode, currentContinentOnly, currentContinent)
     mode = normalizeQuestFilter(mode)
     local visibleGroups, visibleQuests = {}, {}
     for _, source in ipairs(groups or {}) do
         local group = {key=source.key, name=source.name, quests={}, points={},
             xpKnownTotal=0, xpUnknownCount=0, xpEstimatedCount=0, xpQuestCount=0, sharedQuestCount=0}
         for _, quest in ipairs(source.quests or {}) do
-            if questMatchesFilter(quest, mode) then
-                addVisibleQuest(group, quest)
+            if questMatchesFilter(quest, mode)
+                and (not currentContinentOnly or destinationMatchesContinent(source.key, quest, currentContinent)) then
+                addVisibleQuest(group, quest, currentContinentOnly, currentContinent)
                 if quest.id ~= nil then visibleQuests[quest.id] = quest end
             end
         end
-        if mode == "all" then
+        if mode == "all" and not currentContinentOnly then
             group.points = {}
             for _, point in ipairs(source.points or {}) do group.points[#group.points + 1] = point end
         end
@@ -164,12 +182,28 @@ end
 
 local function formatQuestRowText(quest, completeLabel)
     local ready = quest and quest.ready and "|cffffff00?|r " or ""
-    local text = string.format("[%s] %s%s", quest and quest.level or "?", ready,
+    local level = tostring(quest and quest.level or "?")
+    if quest and quest.isDungeon then level = level .. tostring(quest.dungeonSuffix or FQD.L.DUNGEON_SUFFIX) end
+    local text = string.format("[%s] %s%s", level, ready,
         quest and quest.title or "?")
     if quest and quest.ready then
         text = text .. "\n|cff40ff40" .. (completeLabel or "") .. "|r"
     end
     return text
+end
+
+local function questInteractionLines(quest)
+    local lines = {FQD.L.QUEST_CLICK}
+    if quest and quest.isDungeon then lines[#lines + 1] = FQD.L.DUNGEON_MAP_LIMITATION end
+    return lines
+end
+
+local function resizedAnchorX(point, x, widthDelta)
+    point = tostring(point or "")
+    x = tonumber(x) or 0
+    if point:find("RIGHT", 1, true) then return x + widthDelta end
+    if not point:find("LEFT", 1, true) then return x + widthDelta / 2 end
+    return x
 end
 
 Tracker._Test = {
@@ -181,8 +215,11 @@ Tracker._Test = {
     CountSharedQuests=countSharedQuests,
     NormalizeQuestFilter=normalizeQuestFilter,
     QuestMatchesFilter=questMatchesFilter,
+    DestinationMatchesContinent=destinationMatchesContinent,
     BuildFilteredModel=buildFilteredModel,
     FormatQuestRowText=formatQuestRowText,
+    QuestInteractionLines=questInteractionLines,
+    ResizedAnchorX=resizedAnchorX,
 }
 
 local function now()
@@ -443,7 +480,10 @@ function Tracker:Create()
     surface:SetSize(db.width, MIN_HEIGHT)
     surface:SetFrameLevel(frame:GetFrameLevel())
     surface:SetResizable(true)
-    if surface.SetResizeBounds then surface:SetResizeBounds(MIN_WIDTH, HEADER_ONLY_HEIGHT, 650, db.maxHeight) end
+    if surface.SetResizeBounds then
+        local screenHeight = GetScreenHeight and GetScreenHeight() or db.maxHeight
+        surface:SetResizeBounds(MIN_WIDTH, HEADER_ONLY_HEIGHT, 650, math.max(MIN_HEIGHT, screenHeight))
+    end
     surface:SetBackdrop({
         bgFile="Interface\\Buttons\\WHITE8X8",
         edgeFile="Interface\\Tooltips\\UI-Tooltip-Border",
@@ -465,19 +505,24 @@ function Tracker:Create()
     frame:SetScript("OnDragStop", stopMoving)
     surface:SetScript("OnDragStop", stopMoving)
 
-    frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    frame.title:SetPoint("LEFT", frame, "TOPLEFT", 7, -13)
+    local header = CreateFrame("Frame", nil, surface)
+    header:SetPoint("TOPLEFT", surface, "TOPLEFT", 0, 0)
+    header:SetPoint("TOPRIGHT", surface, "TOPRIGHT", 0, 0)
+    header:SetHeight(HEADER_ONLY_HEIGHT)
+
+    frame.title = header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    frame.title:SetPoint("LEFT", header, "LEFT", 7, 0)
     frame.title:SetJustifyH("LEFT")
     styleFont(frame.title, "Header", GameFontNormal, 13)
     frame.title:SetTextColor(1, .82, 0)
 
-    frame.contentButton = createChevronButton(frame, function(self)
+    frame.contentButton = createChevronButton(header, function(self)
         showButtonTooltip(self, ForeverQuestDestinationsDB.contentCollapsed and FQD.L.EXPAND_CONTENT or FQD.L.COLLAPSE_CONTENT)
     end)
     frame.contentButton:SetPoint("LEFT", frame.title, "RIGHT", 5, 0)
     frame.contentButton:SetScript("OnClick", function() Tracker:ToggleContentCollapsed() end)
 
-    frame.settingsButton = createSettingsButton(frame, function(self)
+    frame.settingsButton = createSettingsButton(header, function(self)
         local labels = sortLabels()
         showButtonTooltip(self, FQD.L.SETTINGS,
             string.format(FQD.L.SORT_ACTIVE, labels[ForeverQuestDestinationsDB.sortMode] or "?"))
@@ -510,12 +555,19 @@ function Tracker:Create()
     end)
     sizer:SetScript("OnMouseUp", function()
         surface:StopMovingOrSizing()
-        db.width = math.floor(surface:GetWidth() + .5)
+        local oldWidth = frame:GetWidth()
+        local newWidth = math.floor(surface:GetWidth() + .5)
+        local point, relativeTo, relativePoint, x, y = frame:GetPoint()
+        local adjustedX = resizedAnchorX(point, x, newWidth - oldWidth)
+        frame:ClearAllPoints()
+        frame:SetPoint(point, relativeTo or UIParent, relativePoint, adjustedX, y)
+        db.point, db.relativePoint, db.x, db.y = point, relativePoint, adjustedX, y
+        db.width = newWidth
         db.maxHeight = math.max(MIN_HEIGHT, math.floor(surface:GetHeight() + .5))
-        Tracker:RenderCached("resize")
+        Tracker:ResizeLayout()
     end)
 
-    self.frame, self.surface, self.scrollFrame, self.content, self.sizer = frame, surface, scroll, content, sizer
+    self.frame, self.surface, self.header, self.scrollFrame, self.content, self.sizer = frame, surface, header, scroll, content, sizer
     if db.contentCollapsed then
         setChevronCollapsed(frame.contentButton, true)
         scroll:Hide()
@@ -541,8 +593,12 @@ function Tracker:SetModel(groups, quests)
 end
 
 function Tracker:RefreshFilteredModel()
+    local currentContinentOnly = ForeverQuestDestinationsDB
+        and ForeverQuestDestinationsDB.currentContinentOnly == true
+    local currentContinent = currentContinentOnly and FQD.ZoneResolver:CurrentContinent() or nil
     self.groups, self.quests = buildFilteredModel(self.sourceGroups,
-        ForeverQuestDestinationsDB and ForeverQuestDestinationsDB.questFilter)
+        ForeverQuestDestinationsDB and ForeverQuestDestinationsDB.questFilter,
+        currentContinentOnly, currentContinent)
     if FQD.Grouping then
         FQD.Grouping:ApplySort(self.groups, ForeverQuestDestinationsDB and ForeverQuestDestinationsDB.sortMode)
     end
@@ -559,11 +615,42 @@ local function placeRow(row, y, indent, width)
     return height
 end
 
+local function rememberRow(row, y, indent, width, gap)
+    row.layoutIndent, row.layoutGap = indent, gap
+    Tracker.layoutRows[#Tracker.layoutRows + 1] = row
+    return placeRow(row, y, indent, width)
+end
+
+function Tracker:ResizeLayout()
+    local width = math.max(MIN_WIDTH, ForeverQuestDestinationsDB.width)
+    local contentWidth = width - 2 * PAD_X - 16
+    self.content:SetWidth(contentWidth)
+    local y = 0
+    for _, row in ipairs(self.layoutRows or {}) do
+        local height = placeRow(row, y, row.layoutIndent or 0, contentWidth)
+        y = y + height + (row.layoutGap or 0)
+    end
+    self.contentHeight = math.max(1, y)
+    self.content:SetHeight(self.contentHeight)
+    local contentCollapsed = ForeverQuestDestinationsDB.contentCollapsed == true
+    local desired = HEADER_HEIGHT + self.contentHeight + PAD_BOTTOM
+    local actual = contentCollapsed and HEADER_ONLY_HEIGHT
+        or math.max(MIN_HEIGHT, math.min(ForeverQuestDestinationsDB.maxHeight, desired))
+    self.frame:SetWidth(width)
+    self.surface:SetWidth(width)
+    self.surface:SetHeight(actual)
+    self.scrollFrame:SetVerticalScroll(math.min(self.scrollFrame:GetVerticalScroll(), self.scrollFrame:GetVerticalScrollRange()))
+    local overflow = not contentCollapsed and desired > actual
+    if self.scrollFrame.ScrollBar then self.scrollFrame.ScrollBar:SetShown(overflow) end
+    self:ApplyAppearance()
+end
+
 function Tracker:RenderCached(reason)
     self:Create()
     local totalStart = now()
     local frameStart = now()
     self.used.region, self.used.quest, self.used.objective = 0, 0, 0
+    self.layoutRows = {}
     local width = math.max(MIN_WIDTH, ForeverQuestDestinationsDB.width)
     local contentWidth = width - 2 * PAD_X - 16
     self.content:SetWidth(contentWidth)
@@ -621,7 +708,7 @@ function Tracker:RenderCached(reason)
             Tracker:RenderCached("collapse")
             if FQD.Profiler then FQD.Profiler:Record("expand/collapse total", now() - clickStart) end
         end)
-        local height = placeRow(header, y, 0, contentWidth)
+        local height = rememberRow(header, y, 0, contentWidth, 2)
         y = y + height + 2
 
         if not collapsed then
@@ -635,7 +722,7 @@ function Tracker:RenderCached(reason)
                 local text = formatQuestRowText(quest, FQD.L.QUEST_COMPLETE)
                 row.text:SetText(text)
                 row.fullText = quest.title .. (quest.ready and " - " .. FQD.L.TURN_IN or "")
-                row.interactionLines = {FQD.L.QUEST_CLICK}
+                row.interactionLines = questInteractionLines(quest)
                 row.navAvailable = type(groupKey) == "number"
                 row.navTooltip = FQD.L.MAP_QUEST
                 row:SetScript("OnClick", function()
@@ -646,11 +733,12 @@ function Tracker:RenderCached(reason)
                     local opened, failure = FQD.Navigation:OpenQuestOnGroup(currentQuest, groupKey)
                     if not opened then FQD.Navigation:NotifyFailure(failure) end
                 end)
-                local questHeight = placeRow(row, y, 15, contentWidth)
                 local objectives = quest.objectives or {}
+                local questGap = #objectives > 0 and 1 or 3
+                local questHeight = rememberRow(row, y, 15, contentWidth, questGap)
                 y = y + questHeight + (#objectives > 0 and 1 or 3)
 
-                for _, objective in ipairs(objectives) do
+                for objectiveIndex, objective in ipairs(objectives) do
                     local currentObjective = objective
                     local objectiveRow = acquire("objective")
                     objectiveRow.baseHeight = styleFont(objectiveRow.text, "Objective", GameFontHighlightSmall, 11, fontOffset)
@@ -676,10 +764,10 @@ function Tracker:RenderCached(reason)
                         if not ok then FQD.Navigation:NotifyFailure(failure or "location")
                         else FQD.Navigation:NotifyFallback(destination) end
                     end)
-                    local objectiveHeight = placeRow(objectiveRow, y, 31, contentWidth)
-                    y = y + objectiveHeight + 1
+                    local objectiveGap = objectiveIndex == #objectives and 3 or 1
+                    local objectiveHeight = rememberRow(objectiveRow, y, 31, contentWidth, objectiveGap)
+                    y = y + objectiveHeight + objectiveGap
                 end
-                if #objectives > 0 then y = y + 2 end
             end
         end
     end
@@ -783,6 +871,18 @@ function Tracker:SetQuestFilter(mode)
     self:RenderCached("filter")
 end
 
+function Tracker:SetCurrentContinentOnly(enabled)
+    ForeverQuestDestinationsDB.currentContinentOnly = enabled == true
+    self:RefreshFilteredModel()
+    self:RenderCached("continent-filter")
+end
+
+function Tracker:RefreshGeographicContext()
+    if not ForeverQuestDestinationsDB.currentContinentOnly then return end
+    self:RefreshFilteredModel()
+    self:RenderCached("continent-change")
+end
+
 function Tracker:OpenSettingsMenu(owner)
     if not (MenuUtil and MenuUtil.CreateContextMenu) then
         FQD:Print("MenuUtil indisponível neste cliente.")
@@ -811,6 +911,17 @@ function Tracker:OpenSettingsMenu(owner)
             root:CreateButton(ForeverQuestDestinationsDB.showRegionXP ~= false
                 and FQD.L.HIDE_REGION_XP or FQD.L.SHOW_REGION_XP, function()
                 Tracker:SetShowRegionXP(ForeverQuestDestinationsDB.showRegionXP == false)
+            end)
+        end
+        if root.CreateCheckbox then
+            root:CreateCheckbox(FQD.L.CURRENT_CONTINENT_ONLY, function()
+                return ForeverQuestDestinationsDB.currentContinentOnly == true
+            end, function()
+                Tracker:SetCurrentContinentOnly(ForeverQuestDestinationsDB.currentContinentOnly ~= true)
+            end)
+        else
+            root:CreateButton(FQD.L.CURRENT_CONTINENT_ONLY, function()
+                Tracker:SetCurrentContinentOnly(ForeverQuestDestinationsDB.currentContinentOnly ~= true)
             end)
         end
         root:CreateTitle(FQD.L.FONT_SIZE)

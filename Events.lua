@@ -45,7 +45,7 @@ local function initialize()
     end
     if not questieStarted then
         FQD.Debug:Trace("initialize", "waiting: Questie.started is false")
-        FQD.Tracker:SetStatus("Aguardando o Questie terminar a inicializa\u00e7\u00e3o...")
+        FQD.Tracker:SetStatus("Aguardando o Questie terminar a inicialização...")
         return false
     end
     FQD.Debug:Trace("initialize", "importing Questie modules")
@@ -104,7 +104,7 @@ SlashCmdList.FOREVERQUESTDESTINATIONS = function(message)
         elseif argument == "reset" then FQD.Profiler:Reset(); FQD:Print("Profiling resetado.")
         else FQD.Profiler:Report() end
     elseif command == "status" then
-        FQD:Print(FQD.Debug.lastEntry or "Sem estado de debug nesta sess\u00e3o.")
+        FQD:Print(FQD.Debug.lastEntry or "Sem estado de debug nesta sessão.")
         local questieAvailable, questieStarted = FQD.Database:GetQuestieState()
         FQD:Print("initialized=" .. tostring(initialized) .. ", queued=" .. tostring(queued)
             .. ", Questie=" .. tostring(questieAvailable) .. ", Questie.started=" .. tostring(questieStarted))
@@ -117,7 +117,7 @@ SlashCmdList.FOREVERQUESTDESTINATIONS = function(message)
     else FQD:Print(FQD.L.COMMANDS) end
 end
 
-for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "PLAYER_STOPPED_MOVING", "PLAYER_LEVEL_UP", "QUEST_DATA_LOAD_RESULT", "UNIT_AURA"}) do
+for _, event in ipairs({"ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED", "PLAYER_STOPPED_MOVING", "PLAYER_LEVEL_UP", "QUEST_DATA_LOAD_RESULT", "UNIT_AURA"}) do
     frame:RegisterEvent(event)
 end
 frame:SetScript("OnEvent", function(_, event, name, detail)
@@ -135,6 +135,11 @@ frame:SetScript("OnEvent", function(_, event, name, detail)
         if not ok then FQD.Debug:Error("initialize", result) end
     elseif event == "PLAYER_STOPPED_MOVING" then
         if FQD.ZoneResolver:ShouldRefreshVendorSelection() then FQD:RequestRefresh() end
+    elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+        FQD.Tracker:RefreshGeographicContext()
+    elseif event == "ZONE_CHANGED_NEW_AREA" then
+        FQD.Tracker:RefreshGeographicContext()
+        FQD:RequestRefresh()
     else FQD:RequestRefresh() end
 end)
 

@@ -3,7 +3,7 @@
 ## Notes: Groups accepted quests by the real location of pending objectives.
 ## Notes-ptBR: Agrupa missões aceitas pelo local real dos objetivos pendentes.
 ## Author: Forever Quest Destinations contributors
-## Version: 0.5.8
+## Version: 0.5.9
 ## Dependencies: Questie
 ## OptionalDeps: TomTom
 ## SavedVariables: ForeverQuestDestinationsDB

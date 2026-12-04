@@ -92,6 +92,7 @@ function Grouping:ResolveQuest(id, quest)
         id=id,
         title=quest.name or quest.title or (C_QuestLog and C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)) or tostring(id),
         level=quest.level or quest.questLevel,
+        isDungeon=quest.isDungeon == true, dungeonSuffix=quest.dungeonSuffix,
         objectives={}, zones={}, finisherPoints={}, commercialOnly=false, ready=false,
         rewardXP=reward.amount, rewardXPStatus=reward.status or "unknown", rewardXPEstimated=reward.estimated == true,
     }

@@ -11,6 +11,8 @@ ser separados em **Compras e suprimentos**.
 
 - Agrupamento por destino real dos objetivos pendentes.
 - Filtros para todas as missões, prontas para entrega ou ainda pendentes.
+- Filtro opcional para manter somente os destinos do continente atual.
+- Indicador localizado de missão de masmorra (`M` em ptBR), baseado na classificação do Questie.
 - Ordenação por quantidade, proximidade aproximada e XP potencial da região.
 - Tracker compacto com regiões expansíveis, rolagem, escala, transparência e posição persistentes.
 - Navegação regional com os marcadores nativos do Questie.

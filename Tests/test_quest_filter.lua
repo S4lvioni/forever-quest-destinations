@@ -4,10 +4,13 @@ assert(loadfile("ForeverQuestDestinations/Core.lua"))("ForeverQuestDestinations"
 ForeverQuestDestinationsDB = {questFilter="completed"}
 FQD:InitializeSettings()
 assert(ForeverQuestDestinationsDB.questFilter == "completed", "valid filter must persist")
+assert(ForeverQuestDestinationsDB.currentContinentOnly == false, "continent filter defaults off")
 
 ForeverQuestDestinationsDB.questFilter = "pending"
+ForeverQuestDestinationsDB.currentContinentOnly = true
 FQD:InitializeSettings()
 assert(ForeverQuestDestinationsDB.questFilter == "pending", "pending filter must persist")
+assert(ForeverQuestDestinationsDB.currentContinentOnly == true, "continent filter must persist")
 
 ForeverQuestDestinationsDB.questFilter = "invalid"
 FQD:InitializeSettings()

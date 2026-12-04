@@ -17,6 +17,7 @@ function Database:Initialize()
     self.questieCompat = FQD:ImportQuestie("QuestieCompat")
     self.trackerUtils = FQD:ImportQuestie("TrackerUtils")
     self.mapIconVisibility = FQD:ImportQuestie("MapIconVisibility")
+    self.questieLib = FQD:ImportQuestie("QuestieLib")
     self.questXP = FQD:ImportQuestie("QuestXP")
     self.rewardXPCache = self.rewardXPCache or {}
     self.questDataRequests = self.questDataRequests or {}
@@ -208,7 +209,7 @@ local function normalizeObjective(objective)
     }
 end
 
-local function normalizeQuest(id, quest)
+local function normalizeQuest(id, quest, isDungeon, dungeonSuffix)
     local original = type(quest.enrichment) == "table" and quest.enrichment or quest
     local completionState
     if type(quest.IsComplete) == "function" then
@@ -223,6 +224,8 @@ local function normalizeQuest(id, quest)
         objectivesLoaded = quest.objectivesLoaded,
         completionState = completionState,
         isComplete = quest.isComplete == true,
+        isDungeon = isDungeon == true,
+        dungeonSuffix = dungeonSuffix,
         Objectives = {},
         SpecialObjectives = {},
         Finisher = {NPC={}, GameObject={}},
@@ -237,6 +240,20 @@ local function normalizeQuest(id, quest)
     snapshot.Finisher.NPC = copyValues(finisher.NPC)
     snapshot.Finisher.GameObject = copyValues(finisher.GameObject)
     return snapshot
+end
+
+function Database:GetDungeonQuestInfo(questID)
+    if type(questID) ~= "number" or not self.db or type(self.db.IsDungeonQuest) ~= "function" then
+        return false, nil
+    end
+    local ok, isDungeon = pcall(self.db.IsDungeonQuest, questID)
+    if not ok or isDungeon ~= true then return false, nil end
+    local suffix = FQD.L and FQD.L.DUNGEON_SUFFIX or "D"
+    if self.questieLib and type(self.questieLib.GetQuestTypeSuffix) == "function" then
+        local suffixOK, questieSuffix = pcall(self.questieLib.GetQuestTypeSuffix, self.questieLib, questID)
+        if suffixOK and type(questieSuffix) == "string" and questieSuffix ~= "" then suffix = questieSuffix end
+    end
+    return true, suffix
 end
 
 function Database:GetEntitySnapshot(kind, id)
@@ -383,7 +400,11 @@ function Database:GetAcceptedQuests()
     end
     local snapshots = {}
     for id, quest in pairs(type(quests) == "table" and quests or {}) do
-        if type(quest) == "table" then snapshots[id] = normalizeQuest(id, quest) end
+        if type(quest) == "table" then
+            local numericID = tonumber(id) or id
+            local isDungeon, dungeonSuffix = self:GetDungeonQuestInfo(numericID)
+            snapshots[id] = normalizeQuest(id, quest, isDungeon, dungeonSuffix)
+        end
     end
     if FQD.Debug then
         local count = 0

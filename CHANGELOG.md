@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.9 - 2026-12-03
+
+- Adiciona a opção persistente **Somente continente atual**, combinável com os três filtros de status.
+- Resolve o continente do jogador e dos destinos pela hierarquia `parentMapID` da API de mapas, sem usar `instanceID`.
+- Filtra grupos pela região real do objetivo ou entrega; missões multirregionais mantêm somente os destinos do continente atual.
+- Exclui destinos desconhecidos do filtro geográfico e trata **Compras e suprimentos** pela região do vendedor selecionado.
+- Recalcula grupos visíveis, contagem, XP e pontos de ordenação usando exclusivamente o modelo já armazenado em cache.
+- Atualiza a visualização em mudanças de zona, subzona, interior, masmorra ou continente.
+- Adiciona testes das seis combinações de filtros, troca de continente, hierarquia de masmorras e ausência de fallback geográfico.
+- Corrige a navegação de missão para sempre reaplicar o foco nativo do Questie, evitando que um segundo clique seja necessário ou que cliques rápidos alternem trabalhos assíncronos de visibilidade.
+- Mantém a limpeza do foco ao abrir somente uma região; título, ícone da missão e objetivos passam a ser seleções idempotentes.
+- Identifica missões de masmorra exclusivamente por `QuestieDB.IsDungeonQuest` e preserva a classificação no snapshot próprio.
+- Exibe o sufixo localizado do Questie no nível da missão (`M` em ptBR) e alerta no tooltip que objetivos internos podem não possuir marcações no mapa.
+- Corrige o deslocamento do cabeçalho ao redimensionar: título e controles passam a pertencer à superfície visível e permanecem ancorados à margem superior esquerda.
+- Preserva geometricamente a borda esquerda ao alterar a largura de frames salvos com âncoras à direita ou ao centro, mantendo posição e dimensões após `/reload`.
+
 ## 0.5.8 - 2026-12-02
 
 - Adiciona **Filtrar missões** à engrenagem, com estados exclusivos Todas, Concluídas e Pendentes.

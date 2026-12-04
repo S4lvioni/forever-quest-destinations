@@ -31,6 +31,7 @@ Questie = {db={char={TrackerFocus=nil}}}
 local modules = {
     QuestieDB={
         npcFlags={VENDOR=1},
+        IsDungeonQuest=function(id) return id == 123 end,
         GetItem=function(_, id) return id == 1 and composedItem or nil end,
         GetNPC=function(_, id) return id == 99 and rawNPC or nil end,
         GetObject=function() return nil end,
@@ -55,6 +56,7 @@ local modules = {
         SetTomTomTarget=function(_, title, areaID, x, y) waypoint={title,areaID,x,y} end,
     },
     MapIconVisibility={ToggleQuestNotes=function(showIcons) visibility=showIcons end},
+    QuestieLib={GetQuestTypeSuffix=function(_, id) return id == 123 and "M" or "" end},
 }
 
 local FQD = {ImportQuestie=function(_, name) return modules[name] end}
@@ -71,6 +73,9 @@ equal(quest.Objectives[1].Id, 42, "objective id normalized")
 equal(quest.Objectives[1].enrichment, nil, "objective enrichment not retained")
 equal(#quest.Objectives[2].ResolvedCoordinates[7], 4, "resolved Questie spawnList is normalized")
 equal(quest.Finisher.NPC[1], 99, "finisher ids copied")
+equal(quest.isDungeon, true, "dungeon classification copied from QuestieDB")
+equal(quest.dungeonSuffix, "M", "localized Questie dungeon suffix copied")
+equal(FQD.Database:GetDungeonQuestInfo(124), false, "common quest is not classified as dungeon")
 
 quest.Objectives[1].Coordinates[7][1][1] = 88
 equal(rawObjective.enrichment.Coordinates[7][1][1], 20, "objective coordinates do not share storage")
@@ -120,6 +125,8 @@ assert(loadfile("ForeverQuestDestinations/Navigation.lua"))("ForeverQuestDestina
 local _, resolvedQuests = FQD.Grouping:Build(quests)
 equal(resolvedQuests[123].id, 123, "normalized quest survives grouping")
 equal(resolvedQuests[123].source, nil, "grouped quest retains no Questie object")
+equal(resolvedQuests[123].isDungeon, true, "dungeon classification survives grouping")
+equal(resolvedQuests[123].dungeonSuffix, "M", "dungeon suffix survives grouping")
 equal(#resolvedQuests[123].objectives[2].points >= 4, true, "resolved item spawns survive and merge with fallback sources")
 equal(FQD.Navigation:OpenQuestLog(resolvedQuests[123]), true, "grouped quest opens through id-only adapter")
 equal(openedQuest, 123, "group-to-navigation flow forwards quest id")

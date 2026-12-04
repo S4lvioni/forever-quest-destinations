@@ -43,6 +43,7 @@ function FQD:InitializeSettings()
     db.sortMode = validSorts[db.sortMode] and db.sortMode or "count_desc"
     local validFilters = {all=true, completed=true, pending=true}
     db.questFilter = validFilters[db.questFilter] and db.questFilter or "all"
+    db.currentContinentOnly = db.currentContinentOnly == true
     db.showRegionXP = db.showRegionXP ~= false
     db.fontSizeOffset = math.max(0, math.min(4, math.floor(tonumber(db.fontSizeOffset) or 1)))
     -- A common commodity must be available from vendors in more than one real zone.

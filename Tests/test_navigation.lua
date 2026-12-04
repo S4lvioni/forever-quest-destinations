@@ -15,10 +15,6 @@ local FQD = {
         IsTomTomAvailable=function() return true end,
         OpenQuestLog=function(_, questID) shownQuest = questID; return true end,
         SelectQuestFocus=function(_, questID) focusedQuest = questID; return type(questID) == "number" end,
-        ToggleQuestFocus=function(_, questID)
-            if focusedQuest == questID then focusedQuest = nil else focusedQuest = questID end
-            return type(questID) == "number"
-        end,
         ClearQuestFocus=function() focusedQuest = nil; return true end,
         SetTomTomTarget=function(_, title, areaID, x, y) waypoint = {title, areaID, x, y}; return true end,
     },
@@ -54,7 +50,7 @@ equal(openedMap, 1051, "quest map uses clicked group")
 equal(focusedQuest, 77, "quest map delegates selection to native Questie focus")
 equal(highlightCalls, nil, "quest map does not invoke the FQD renderer")
 equal(FQD.Navigation:OpenQuestOnGroup({id=77}, 51), true, "repeated quest selection succeeds")
-equal(focusedQuest, nil, "repeated quest selection delegates native deselection")
+equal(focusedQuest, 77, "repeated quest selection remains focused")
 
 local objective = {pending=true, text="Target", points={
     {areaID=1, x=10, y=20, group=1}, {areaID=2, x=30, y=40, group=2},

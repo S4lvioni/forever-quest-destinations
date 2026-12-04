@@ -141,7 +141,7 @@ function Navigation:OpenQuestOnGroup(quest, groupKey)
     local opened, failure = self:OpenArea(groupKey)
     if not opened then return false, failure end
     if FQD.MapHighlight then FQD.MapHighlight:Clear() end
-    local focused = FQD.Database:ToggleQuestFocus(quest and quest.id)
+    local focused = FQD.Database:SelectQuestFocus(quest and quest.id)
     if not focused then return false, "focus" end
     return true
 end
@@ -153,7 +153,7 @@ function Navigation:OpenQuest(quest, groupKey)
         local mapOpened, mapFailure = self:OpenArea(groupKey)
         if not mapOpened then return false, mapFailure end
         if FQD.MapHighlight then FQD.MapHighlight:Clear() end
-        local focused = FQD.Database:ToggleQuestFocus(quest and quest.id)
+        local focused = FQD.Database:SelectQuestFocus(quest and quest.id)
         if not focused then return false, "focus" end
     end
     return true

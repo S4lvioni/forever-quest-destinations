@@ -2,6 +2,51 @@ local _, FQD = ...
 local ZoneResolver = {}
 FQD.ZoneResolver = ZoneResolver
 ZoneResolver.vendorCandidateCache = {}
+ZoneResolver.continentByUiMap = {}
+ZoneResolver.continentByArea = {}
+
+local function continentMapType()
+    return Enum and Enum.UIMapType and Enum.UIMapType.Continent or 2
+end
+
+function ZoneResolver:ContinentForUiMap(uiMapID)
+    uiMapID = tonumber(uiMapID)
+    if not uiMapID then return nil end
+    if self.continentByUiMap[uiMapID] then return self.continentByUiMap[uiMapID] end
+    if not C_Map or type(C_Map.GetMapInfo) ~= "function" then return nil end
+    local current, visited, path = uiMapID, {}, {}
+    while current and current ~= 0 and not visited[current] do
+        visited[current] = true
+        path[#path + 1] = current
+        local ok, info = pcall(C_Map.GetMapInfo, current)
+        if not ok or type(info) ~= "table" then return nil end
+        if info.mapType == continentMapType() then
+            local continent = tonumber(info.mapID) or current
+            for _, mapID in ipairs(path) do self.continentByUiMap[mapID] = continent end
+            return continent
+        end
+        local parent = tonumber(info.parentMapID)
+        if not parent or parent == current then return nil end
+        current = parent
+    end
+    return nil
+end
+
+function ZoneResolver:CurrentContinent()
+    if not C_Map or type(C_Map.GetBestMapForUnit) ~= "function" then return nil end
+    local ok, uiMapID = pcall(C_Map.GetBestMapForUnit, "player")
+    if not ok then return nil end
+    return self:ContinentForUiMap(uiMapID)
+end
+
+function ZoneResolver:ContinentForArea(areaID)
+    areaID = tonumber(areaID)
+    if not areaID then return nil end
+    if self.continentByArea[areaID] then return self.continentByArea[areaID] end
+    local continent = self:ContinentForUiMap(FQD.Database:UiMapForArea(areaID))
+    if continent then self.continentByArea[areaID] = continent end
+    return continent
+end
 
 local function addArea(result, areaID)
     areaID = tonumber(areaID)

@@ -1,5 +1,23 @@
 # Validação manual no WoW Forever
 
+## Versão 0.5.9 — filtros de status e continente
+
+1. Na engrenagem, confirme que **Somente continente atual** inicia desmarcado em uma instalação limpa.
+2. No mesmo continente, valide: Todas com opção desligada/ligada, Concluídas desligada/ligada e Pendentes desligada/ligada.
+3. Confirme que regiões vazias desaparecem e que contagem do cabeçalho e XP regional acompanham as missões visíveis.
+4. Use uma missão com destinos em continentes diferentes e confirme que somente os grupos do continente atual permanecem.
+5. Troque de continente e confirme a atualização automática sem alterar expansão, ordenação ou filtro de status.
+6. Entre em uma masmorra ou instância e confirme que o continente é derivado da hierarquia do mapa, não do instanceID.
+7. Confirme que **Localização desconhecida** não aparece quando o filtro geográfico estiver ativo.
+8. Recarregue a interface e confirme a persistência do checkbox.
+9. Clique repetidamente no título, no ícone de mapa e em objetivos da mesma missão; o foco deve permanecer selecionado e aparecer no primeiro clique.
+10. Clique somente no ícone de uma região e confirme que o foco da missão é removido.
+11. Compare uma missão comum e uma de masmorra: somente a de masmorra deve exibir `M` junto ao nível em ptBR.
+12. Passe o mouse na missão de masmorra e confirme o aviso sobre possíveis objetivos internos sem marcação no mapa.
+13. Alterne Todas, Concluídas, Pendentes e Somente continente atual; o indicador deve permanecer nas missões visíveis.
+14. Desbloqueie e redimensione largura e altura pelo canto inferior direito; a margem esquerda do cabeçalho deve permanecer fixa.
+15. Repita aumentando e diminuindo, recolha/expanda o conteúdo, bloqueie novamente e use `/reload`; posição e dimensões devem persistir.
+
 ## Versão 0.5.1 — correções dirigidas
 
 1. Em **Me tira daqui!** pronta para entrega, clique no título e confirme um círculo no NPC de entrega.

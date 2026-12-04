@@ -38,11 +38,13 @@ chamam `Tracker:RenderCached()`.
 - Cores de dificuldade, objetivo concluído verde e entrega marcada com `?` amarelo e mensagem verde.
 - Cabeçalho com quantidade atual e capacidade real do diário.
 - Cabeçalho com controles compactos de conteúdo e configurações ancorados após o título.
-- Cabeçalho usa um frame de referência com altura fixa; a superfície de fundo/conteúdo é independente,
-  ancorada no topo e cresce apenas para baixo.
+- Cabeçalho usa um container de altura fixa pertencente à superfície visível; título e controles permanecem
+  ancorados à margem superior esquerda enquanto o conteúdo cresce para baixo.
 - Recolhimento geral mantém cabeçalho visível e preserva o estado individual das regiões.
 - Menu com lock/unlock, expansão das regiões, ordenação e ocultação completa do tracker.
 - Filtro persistente no menu para todas, concluídas ou pendentes; regiões vazias são ocultadas e totais visíveis são recalculados.
+- Filtro geográfico independente para exibir somente destinos do continente atual, combinável com qualquer filtro de status.
+- Missões de masmorra exibem o sufixo localizado do Questie no nível e um aviso sobre limitações de marcação interna.
 - Ordenação por quantidade, proximidade mundial e XP regional, crescentes ou decrescentes.
 - XP potencial abreviada por região, tooltip exato, estados desconhecidos/estimados e opção persistente.
 - Fonte de missões/objetivos configurável de +0 a +4 pixels e espaçamentos compactos recalculados.
@@ -66,17 +68,18 @@ chamam `Tracker:RenderCached()`.
 ## APIs efetivamente utilizadas
 
 Questie, somente dentro de `Database.lua`: `QuestieLoader:ImportModule`, `TrackerData.Refresh`, `TrackerData.GetQuests`,
-`QuestieDB.GetItem/GetNPC/GetObject`, `QuestieDB.QueryItemSingle`, `QuestieDB.npcFlags.VENDOR`,
+`QuestieDB.GetItem/GetNPC/GetObject`, `QuestieDB.QueryItemSingle`, `QuestieDB.IsDungeonQuest`, `QuestieDB.npcFlags.VENDOR`,
 `ZoneDB:GetParentZoneId`, `ZoneDB:GetUiMapIdByAreaId`, `QuestieCompat.OpenWorldMap`,
 `TrackerUtils:ShowQuestLog`, `TrackerUtils:FocusQuest`, `TrackerUtils:UnFocus`,
 `MapIconVisibility.ToggleQuestNotes` e `TrackerUtils:SetTomTomTarget`.
+`QuestieLib:GetQuestTypeSuffix` fornece o mesmo sufixo localizado usado pelo tracker do Questie.
 `QuestXP:GetQuestLogRewardXP` é fallback estimado somente quando sua linha-base existe.
 O módulo `HBD` fornece posição do jogador e conversões entre mapa e coordenadas mundiais por wrappers
 do adapter. O FQD não usa HBDPins, providers, pools, frames, callbacks ou metadados de mapa do Questie.
 
 Cliente: `C_QuestLog.GetMaxNumQuestsCanAccept`, `C_QuestLog.HaveQuestData`,
 `C_QuestLog.RequestLoadQuestByID`, `GetQuestLogRewardXP`, `C_Map.GetAreaInfo`,
-`C_Map.GetBestMapForUnit`, `C_Map.GetPlayerMapPosition`, `GetQuestDifficultyColor`,
+`C_Map.GetBestMapForUnit`, `C_Map.GetMapInfo`, `C_Map.GetPlayerMapPosition`, `GetQuestDifficultyColor`,
 `debugprofilestop` (fallback `GetTimePreciseSec`), `ScrollFrameTemplate`, `C_Timer.After` e eventos.
 TomTom: `TomTom:AddWaypoint` é acessado indiretamente por `TrackerUtils:SetTomTomTarget`.
 
@@ -85,7 +88,13 @@ TomTom: `TomTom:AddWaypoint` é acessado indiretamente por `TrackerUtils:SetTomT
 - Expansão é somente visual; o modelo processado permanece em memória.
 - O filtro cria grupos de apresentação rasos a partir do modelo em cache; as mesmas missões resolvidas são reutilizadas,
   sem nova consulta ao Questie. Contagem, XP e pontos de ordenação pertencem somente à visão filtrada.
+- O filtro geográfico sobe de mapas de zona, masmorra ou microárea até `Enum.UIMapType.Continent` pela cadeia
+  `parentMapID`. `instanceID` nunca é interpretado como continente; hierarquias incompletas permanecem desconhecidas.
+- Regiões numéricas são comparadas pelo destino já agrupado. **Compras e suprimentos** usa a região do vendedor
+  selecionado; **Localização desconhecida** nunca recebe o continente do jogador por fallback.
 - Alterações de altura afetam somente a superfície de conteúdo; título e controles não são reposicionados.
+- Ao redimensionar pelo canto inferior direito, âncoras salvas à direita/centro recebem a compensação horizontal
+  derivada da variação de largura, preservando a borda esquerda e evitando saltos do frame raiz.
 - O chevron é formado por duas linhas reutilizáveis com geometria simétrica nos dois estados.
 - A ordenação por proximidade reutiliza pontos armazenados no modelo e não consulta QuestieDB.
 - Pontos em outra instância/continente não recebem distância comparável e ficam no fim.
@@ -101,6 +110,10 @@ TomTom: `TomTom:AddWaypoint` é acessado indiretamente por `TrackerUtils:SetTomT
 - Navegação não cria marcadores: o FQD preserva sua resolução de destino e abre explicitamente o mapa regional;
   foco e visibilidade são delegados ao Questie sem chamar `ShowQuestOnMap` ou sua resolução global.
 - O foco selecionado é exclusivamente `Questie.db.char.TrackerFocus`; o FQD não mantém cópia nem estado paralelo.
+- Título, ícone da missão e objetivos sempre selecionam o foco de forma idempotente; somente a navegação exclusiva
+  de região limpa o foco. Isso evita alternar coroutines opostas de visibilidade em cliques consecutivos.
+- A classificação de masmorra e seu sufixo são consultados uma vez por missão durante o snapshot do refresh e
+  copiados para o modelo resolvido; filtros e renderização não consultam novamente o Questie.
 - O renderer próprio continua carregado e testável, porém `Navigation` não o chama durante esta avaliação.
 - Dados recebidos do Questie são tratados como somente leitura. O adapter copia apenas os campos necessários
   de quests, objetivos, finishers, fontes e coordenadas; nenhuma referência bruta é mantida no modelo do FQD.
