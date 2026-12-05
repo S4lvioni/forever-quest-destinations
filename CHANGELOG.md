@@ -6,6 +6,7 @@
 - Valida versão, changelog, compatibilidade Forever, dependência do Questie, sintaxe Lua, fixtures, ordem do TOC e conteúdo do ZIP antes do upload.
 - Usa o BigWigs Packager para gerar a distribuição e mantém o token da API exclusivamente em GitHub Actions Secrets.
 - Preserva o objeto de tag anotada após o checkout e permite repetir com segurança uma publicação interrompida sem mover a tag.
+- Envia o JSON de publicação como o campo multipart `metadata` esperado pela API do CurseForge.
 
 ## 0.5.9 - 2026-12-03
 

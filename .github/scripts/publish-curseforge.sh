@@ -60,7 +60,7 @@ http_code="$(curl --silent --show-error \
   --output "$response_file" \
   --write-out '%{http_code}' \
   -H "x-api-token: $CURSEFORGE_API_TOKEN" \
-  -F "metadata=@$metadata_file;type=application/json" \
+  -F "metadata=<$metadata_file;type=application/json" \
   -F "file=@$ZIP_PATH;type=application/zip" \
   "https://wow.curseforge.com/api/projects/$CURSEFORGE_PROJECT_ID/upload-file")"
 
