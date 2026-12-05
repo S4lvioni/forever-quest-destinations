@@ -3,6 +3,7 @@
 *.log
 *.bak
 *.tmp
+.release/
 
 # Editor and operating-system metadata
 .vscode/

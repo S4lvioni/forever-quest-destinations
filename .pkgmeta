@@ -1,0 +1,18 @@
+package-as: ForeverQuestDestinations
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - .github
+  - .gitattributes
+  - .gitignore
+  - .pkgmeta
+  - PROJECT_CONTEXT.md
+  - PUBLISHING.md
+  - Tests
+
+required-dependencies:
+  - questie
+

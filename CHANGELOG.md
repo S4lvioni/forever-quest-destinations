@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Adiciona pipeline de publicação no CurseForge para tags anotadas `vX.Y.Z`, com seleção explícita de Alpha, Beta ou Release.
+- Valida versão, changelog, compatibilidade Forever, dependência do Questie, sintaxe Lua, fixtures, ordem do TOC e conteúdo do ZIP antes do upload.
+- Usa o BigWigs Packager para gerar a distribuição e mantém o token da API exclusivamente em GitHub Actions Secrets.
+
 ## 0.5.9 - 2026-12-03
 
 - Adiciona a opção persistente **Somente continente atual**, combinável com os três filtros de status.

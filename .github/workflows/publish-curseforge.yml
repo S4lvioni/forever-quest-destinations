@@ -1,0 +1,122 @@
+name: Publish to CurseForge
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: curseforge-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Validate, test, package and publish
+    runs-on: ubuntu-latest
+    environment: curseforge
+
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read release type from annotated tag
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag '$GITHUB_REF_NAME'. Expected vX.Y.Z." >&2
+            exit 1
+          fi
+
+          if [[ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" != "tag" ]]; then
+            echo "The release tag must be annotated and declare CurseForge-Release-Type." >&2
+            exit 1
+          fi
+
+          mapfile -t release_markers < <(
+            git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" |
+              grep -E '^CurseForge-Release-Type: (alpha|beta|release)$' || true
+          )
+
+          if [[ ${#release_markers[@]} -ne 1 ]]; then
+            echo "The annotated tag must contain exactly one release type marker." >&2
+            echo "Use: CurseForge-Release-Type: alpha|beta|release" >&2
+            exit 1
+          fi
+
+          release_type="${release_markers[0]#CurseForge-Release-Type: }"
+          echo "release_type=$release_type" >> "$GITHUB_OUTPUT"
+
+      - name: Validate release metadata
+        id: metadata
+        shell: pwsh
+        run: |
+          ./.github/scripts/Validate-Release.ps1 `
+            -Tag "${{ github.ref_name }}" `
+            -ReleaseType "${{ steps.tag.outputs.release_type }}" `
+            -ChangelogOutput "$env:RUNNER_TEMP/curseforge-changelog.md"
+
+      - name: Install Lua 5.1
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes lua5.1
+
+      - name: Run Lua syntax checks and fixtures
+        shell: pwsh
+        run: ./.github/scripts/Test-Addon.ps1 -LuaCommand lua5.1 -LuacCommand luac5.1
+
+      - name: Build distribution ZIP with BigWigs Packager
+        uses: BigWigsMods/packager@v2
+        with:
+          pandoc: false
+          args: >-
+            -d
+            -g forever
+            -m .pkgmeta
+            -n ForeverQuestDestinations-{project-version}
+
+      - name: Normalize and validate distribution ZIP
+        id: package
+        shell: pwsh
+        run: |
+          $source = Join-Path $PWD ".release/ForeverQuestDestinations-v${{ steps.metadata.outputs.version }}.zip"
+          $destination = Join-Path $PWD ".release/ForeverQuestDestinations-${{ steps.metadata.outputs.version }}.zip"
+          Move-Item -LiteralPath $source -Destination $destination -Force
+
+          ./.github/scripts/Test-Package.ps1 `
+            -ZipPath $destination `
+            -ExpectedVersion "${{ steps.metadata.outputs.version }}"
+
+          "zip_path=$destination" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Check CurseForge configuration
+        shell: bash
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          [[ -n "$CURSEFORGE_API_TOKEN" ]] || { echo "Missing CURSEFORGE_API_TOKEN secret." >&2; exit 1; }
+          [[ "$CURSEFORGE_PROJECT_ID" =~ ^[0-9]+$ ]] || { echo "CURSEFORGE_PROJECT_ID must be a numeric Actions variable." >&2; exit 1; }
+
+      - name: Publish to CurseForge
+        shell: bash
+        env:
+          CURSEFORGE_API_TOKEN: ${{ secrets.CURSEFORGE_API_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          GAME_VERSION: ${{ steps.metadata.outputs.game_version }}
+          RELEASE_TYPE: ${{ steps.tag.outputs.release_type }}
+          CHANGELOG_PATH: ${{ steps.metadata.outputs.changelog_path }}
+        run: bash ./.github/scripts/publish-curseforge.sh
+
