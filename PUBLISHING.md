@@ -1,7 +1,8 @@
 # Publicação no CurseForge
 
-O workflow `.github/workflows/publish-curseforge.yml` publica somente quando o GitHub recebe uma tag anotada
-com nome estrito `vX.Y.Z`. Pushes de branches, tags com sufixos e execuções manuais não publicam.
+O workflow `.github/workflows/publish-curseforge.yml` publica quando o GitHub recebe uma tag anotada com nome
+estrito `vX.Y.Z`. Pushes de branches e tags com sufixos não publicam. A execução manual existe somente para
+recuperar uma publicação de uma tag anotada existente após falha operacional do próprio pipeline.
 
 ## Configuração única no GitHub
 
@@ -37,6 +38,10 @@ conteúdo do repositório.
 
 Não reutilize nem mova uma tag publicada. Se alguma validação falhar, corrija o commit, incremente a versão e
 crie uma nova tag. Tags leves são rejeitadas porque não carregam a seleção explícita do tipo de release.
+
+Se a tag estiver correta e a falha for exclusivamente operacional no workflow, use **Run workflow** e informe
+a mesma tag em `release_tag`. A execução restaura o objeto anotado diretamente do remoto e repete todas as
+barreiras; ela não altera a tag nem permite escolher outro tipo de release.
 
 ## Barreiras antes do upload
 

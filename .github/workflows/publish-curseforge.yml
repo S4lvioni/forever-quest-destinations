@@ -4,12 +4,18 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing annotated release tag (vX.Y.Z)"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: curseforge-${{ github.ref }}
+  group: curseforge-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -23,25 +29,34 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.release_tag || github.ref }}
 
       - name: Read release type from annotated tag
         id: tag
         shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
 
-          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid tag '$GITHUB_REF_NAME'. Expected vX.Y.Z." >&2
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag '$RELEASE_TAG'. Expected vX.Y.Z." >&2
             exit 1
           fi
 
-          if [[ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" != "tag" ]]; then
+          # actions/checkout resolves an annotated tag to its commit when it
+          # checks out github.sha. Restore the remote tag object before reading
+          # its release marker so annotated-tag validation remains meaningful.
+          git fetch --force --no-tags origin \
+            "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+
+          if [[ "$(git cat-file -t "refs/tags/$RELEASE_TAG")" != "tag" ]]; then
             echo "The release tag must be annotated and declare CurseForge-Release-Type." >&2
             exit 1
           fi
 
           mapfile -t release_markers < <(
-            git for-each-ref --format='%(contents)' "refs/tags/$GITHUB_REF_NAME" |
+            git for-each-ref --format='%(contents)' "refs/tags/$RELEASE_TAG" |
               grep -E '^CurseForge-Release-Type: (alpha|beta|release)$' || true
           )
 
@@ -52,6 +67,7 @@ jobs:
           fi
 
           release_type="${release_markers[0]#CurseForge-Release-Type: }"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
           echo "release_type=$release_type" >> "$GITHUB_OUTPUT"
 
       - name: Validate release metadata
@@ -59,7 +75,7 @@ jobs:
         shell: pwsh
         run: |
           ./.github/scripts/Validate-Release.ps1 `
-            -Tag "${{ github.ref_name }}" `
+            -Tag "${{ steps.tag.outputs.release_tag }}" `
             -ReleaseType "${{ steps.tag.outputs.release_type }}" `
             -ChangelogOutput "$env:RUNNER_TEMP/curseforge-changelog.md"
 
