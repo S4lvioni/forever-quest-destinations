@@ -31,6 +31,15 @@ jobs:
           fetch-depth: 0
           ref: ${{ inputs.release_tag || github.ref }}
 
+      - name: Use current release tooling for manual recovery
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          git checkout "origin/$DEFAULT_BRANCH" -- .github/scripts
+
       - name: Read release type from annotated tag
         id: tag
         shell: bash

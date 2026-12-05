@@ -41,7 +41,8 @@ crie uma nova tag. Tags leves são rejeitadas porque não carregam a seleção e
 
 Se a tag estiver correta e a falha for exclusivamente operacional no workflow, use **Run workflow** e informe
 a mesma tag em `release_tag`. A execução restaura o objeto anotado diretamente do remoto e repete todas as
-barreiras; ela não altera a tag nem permite escolher outro tipo de release.
+barreiras; ela não altera a tag nem permite escolher outro tipo de release. O addon e seu changelog continuam
+vindo da tag imutável, enquanto somente os scripts de publicação são recuperados da branch padrão.
 
 ## Barreiras antes do upload
 
